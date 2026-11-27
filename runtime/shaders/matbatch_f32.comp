@@ -1,0 +1,40 @@
+#version 450
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer WeightBuf {
+    float w[];
+};
+layout(std430, set = 0, binding = 1) readonly buffer InputBuf {
+    float x[];
+};
+layout(std430, set = 0, binding = 2) writeonly buffer OutputBuf {
+    float y[];
+};
+layout(std430, set = 0, binding = 3) readonly buffer MetaBuf {
+    uint rows;
+    uint cols;
+    uint batch;
+};
+
+void main() {
+    uint r = gl_GlobalInvocationID.x;
+    if (r >= rows) {
+        return;
+    }
+    uint row_base = r * cols;
+    for (uint b0 = 0u; b0 < batch; b0 += 4u) {
+        uint rem = min(4u, batch - b0);
+        vec4 acc = vec4(0.0);
+        for (uint c = 0u; c < cols; ++c) {
+            float w_rc = w[row_base + c];
+            acc.x += w_rc * x[(b0 + 0u) * cols + c];
+            if (rem > 1u) acc.y += w_rc * x[(b0 + 1u) * cols + c];
+            if (rem > 2u) acc.z += w_rc * x[(b0 + 2u) * cols + c];
+            if (rem > 3u) acc.w += w_rc * x[(b0 + 3u) * cols + c];
+        }
+        y[(b0 + 0u) * rows + r] = acc.x;
+        if (rem > 1u) y[(b0 + 1u) * rows + r] = acc.y;
+        if (rem > 2u) y[(b0 + 2u) * rows + r] = acc.z;
+        if (rem > 3u) y[(b0 + 3u) * rows + r] = acc.w;
+    }
+}

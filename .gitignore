@@ -1,0 +1,50 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# C++ / CMake / Vulkan runtime build artifacts
+runtime/build/
+runtime/build-win-x64/
+runtime/bin/
+oath-1o-upload.tar.gz
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+*.spv
+
+# Model weights, shards, checkpoints, and telemetry logs (never commit weights)
+checkpoints/
+artifacts/
+data_cache/
+shards/
+logs/
+*.safetensors
+*.gguf
+*.oath
+*.pt
+*.pth
+*.bin
+*.parquet
+*.zst
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+.env
+.env.*

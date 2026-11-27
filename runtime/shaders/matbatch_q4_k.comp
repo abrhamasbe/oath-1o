@@ -1,0 +1,86 @@
+#version 450
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer WeightWords {
+    uint w_words[];
+};
+layout(std430, set = 0, binding = 1) readonly buffer InputBuf {
+    float x[];
+};
+layout(std430, set = 0, binding = 2) writeonly buffer OutputBuf {
+    float y[];
+};
+layout(std430, set = 0, binding = 3) readonly buffer MetaBuf {
+    uint rows;
+    uint cols;
+    uint batch;
+};
+
+uint load_u8(uint byte_idx) {
+    uint word = w_words[byte_idx >> 2u];
+    return (word >> ((byte_idx & 3u) * 8u)) & 0xFFu;
+}
+
+void main() {
+    uint r = gl_GlobalInvocationID.x;
+    if (r >= rows) {
+        return;
+    }
+    uint sblocks_per_row = cols >> 8u; // cols / 256
+    uint row_sb_base = r * sblocks_per_row;
+
+    for (uint b0 = 0u; b0 < batch; b0 += 4u) {
+        uint rem = min(4u, batch - b0);
+        vec4 acc = vec4(0.0);
+
+        for (uint sbi = 0u; sbi < sblocks_per_row; ++sbi) {
+            uint word_off = (row_sb_base + sbi) * 36u; // 144 bytes = 36 uint32 words
+            uint byte_off = word_off * 4u;
+            vec2 d_pair = unpackHalf2x16(w_words[word_off]);
+            float d = d_pair.x;
+            float dmin = d_pair.y;
+
+            uint sc[8];
+            uint mn[8];
+            for (uint j = 0u; j < 4u; ++j) {
+                sc[j] = load_u8(byte_off + 4u + j) & 63u;
+                mn[j] = load_u8(byte_off + 8u + j) & 63u;
+            }
+            for (uint j = 4u; j < 8u; ++j) {
+                uint b_hi = load_u8(byte_off + 8u + j);
+                uint b_s = load_u8(byte_off + j);
+                uint b_m = load_u8(byte_off + 4u + j);
+                sc[j] = (b_hi & 0x0Fu) | ((b_s >> 6u) << 4u);
+                mn[j] = (b_hi >> 4u) | ((b_m >> 6u) << 4u);
+            }
+
+            uint col_sb = sbi * 256u;
+            for (uint chunk = 0u; chunk < 4u; ++chunk) {
+                float d1 = d * float(sc[2u * chunk]);
+                float m1 = dmin * float(mn[2u * chunk]);
+                float d2 = d * float(sc[2u * chunk + 1u]);
+                float m2 = dmin * float(mn[2u * chunk + 1u]);
+                uint q_base = byte_off + 16u + chunk * 32u;
+                uint c_chunk = col_sb + chunk * 64u;
+
+                for (uint l = 0u; l < 32u; ++l) {
+                    uint qb = load_u8(q_base + l);
+                    float w_lo = d1 * float(qb & 0x0Fu) - m1;
+                    float w_hi = d2 * float((qb >> 4u) & 0x0Fu) - m2;
+                    uint c0 = c_chunk + l;
+                    uint c1 = c_chunk + 32u + l;
+
+                    acc.x += w_lo * x[(b0 + 0u) * cols + c0] + w_hi * x[(b0 + 0u) * cols + c1];
+                    if (rem > 1u) acc.y += w_lo * x[(b0 + 1u) * cols + c0] + w_hi * x[(b0 + 1u) * cols + c1];
+                    if (rem > 2u) acc.z += w_lo * x[(b0 + 2u) * cols + c0] + w_hi * x[(b0 + 2u) * cols + c1];
+                    if (rem > 3u) acc.w += w_lo * x[(b0 + 3u) * cols + c0] + w_hi * x[(b0 + 3u) * cols + c1];
+                }
+            }
+        }
+
+        y[(b0 + 0u) * rows + r] = acc.x;
+        if (rem > 1u) y[(b0 + 1u) * rows + r] = acc.y;
+        if (rem > 2u) y[(b0 + 2u) * rows + r] = acc.z;
+        if (rem > 3u) y[(b0 + 3u) * rows + r] = acc.w;
+    }
+}

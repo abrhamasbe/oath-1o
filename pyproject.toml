@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=75.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oath-1o"
+version = "1.0.0"
+description = "Oath 1.o by Octanon Labs: Spatial-to-Temporal Full-Depth Trajectory Extraction + Contractive Manifold-Constrained Latent Loops (AMD MI355X ROCm -> 4 GB Intel Arc A530M Vulkan)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [
+  { name = "Octanon Labs" }
+]
+keywords = [
+  "octanon-labs",
+  "oath-1o",
+  "qwen3.5",
+  "gated-deltanet",
+  "sinkhorn-knopp",
+  "birkhoff-polytope",
+  "manifold-constrained-hyper-connections",
+  "rocm",
+  "mi355x",
+  "vulkan",
+  "distillation"
+]
+dependencies = [
+  "torch>=2.6.0",
+  "numpy>=2.0.0",
+  "scipy>=1.14.0",
+  "sympy>=1.13.3",
+  "pint>=0.24.4",
+  "pyyaml>=6.0.2",
+  "pyarrow>=18.0.0",
+  "zstandard>=0.23.0",
+  "safetensors>=0.5.0",
+]
+
+[project.optional-dependencies]
+hub = [
+  "transformers>=4.51.0",
+  "peft>=0.15.0",
+  "accelerate>=1.4.0",
+  "datasets>=3.3.0",
+  "huggingface-hub[hf_transfer]>=0.29.0",
+  "boto3>=1.36.0",
+]
+ast = [
+  "tree-sitter>=0.24.0",
+  "tree-sitter-python>=0.23.6",
+  "tree-sitter-typescript>=0.23.2",
+  "tree-sitter-rust>=0.23.2",
+  "tree-sitter-cpp>=0.23.4",
+]
+ui = [
+  "playwright>=1.50.0",
+]
+dev = [
+  "pytest>=8.3.4",
+  "ruff>=0.9.6",
+]
+
+[project.scripts]
+oath = "oath.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra -q"
+
+[tool.ruff]
+line-length = 108
+target-version = "py311"

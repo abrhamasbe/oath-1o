@@ -1,0 +1,97 @@
+# Oath 1.o — High-Capacity 8x AMD MI355X ROCm Training Config (397B-FP8 Teacher)
+# Activate ONLY if preflight HF mirror bandwidth >= 1.0 GB/s (~400 GB FP8 teacher pull <= 7 min)
+cluster:
+  provider: "National Compute (Marshall)"
+  accelerator: "AMD Instinct MI355X"
+  rocm_min_version: "6.3"
+  gpus_per_node: 8
+  hbm3e_per_gpu_gb: 288
+  total_hbm3e_gb: 2304
+  distributed_backend: "nccl"
+  hourly_node_rate_usd: 24.0
+  hard_wallclock_cap_minutes: 210
+  smoke_abort_deadline_minutes: 15
+  min_mirror_bandwidth_gbps: 1.0
+
+topology:
+  teacher_gpus: [0, 1, 2, 3]      # 1,152 GB HBM3e: Frozen Qwen3.5-397B-A17B in FP8 (Tensor-Parallel 4)
+  student_gpus: [4, 5, 6, 7]      # 1,152 GB HBM3e: 4-way DDP training of Oath 1.o
+  cpu_verifier_workers: 96
+
+teacher:
+  model_id: "Qwen/Qwen3.5-397B-A17B-FP8"
+  pinned_revision: "ea5b4f81096f3901c91dea97f81324302495781d"
+  precision: "fp8_e4m3fnuz"       # Native MI355X FP8 tensor cores; hidden states cast to BF16 at hook boundary
+  replica_mode: "tp4"
+  num_hidden_layers: 60
+  hidden_size: 4096
+  depth_band_ratios: [0.20, 0.45, 0.70, 0.95]
+  depth_band_layers: [11, 26, 41, 56] # 0-indexed layer hooks out of 60 for Z_1, Z_2, Z_3, Z_4
+  top_k_logits: 128
+
+optimization:
+  precision: "bfloat16"
+  backbone_lora:
+    enabled: true
+    r: 64
+    lora_alpha: 128
+    lora_dropout: 0.05
+    target_modules:
+      - "q_proj"
+      - "k_proj"
+      - "v_proj"
+      - "o_proj"
+      - "in_proj_qkv"
+      - "in_proj_z"
+      - "in_proj_b"
+      - "in_proj_a"
+      - "out_proj"
+      - "gate_proj"
+      - "up_proj"
+      - "down_proj"
+      - "fc"
+    lr: 1.5e-4
+  mhc_and_bridges:
+    unfrozen_modules:
+      - "mhc_loop"
+      - "teacher_bridges"
+      - "mtp"
+    lr: 6.0e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  warmup_ratio: 0.03
+  lr_scheduler: "cosine"
+  max_grad_norm: 1.0
+  svd_procrustes_calibration_prompts: 256
+
+objective:
+  lambda_ce: 1.0
+  lambda_rkl: 1.0
+  skew_alpha: 0.10
+  lambda_traj: 0.50
+  traj_cka_gamma: 0.25
+  lambda_halt: 0.05
+  ponder_teacher_entropy_gate: 0.30
+  lambda_mtp: 0.20
+
+schedule_windows:
+  stage0_boot_svd_minutes: [0, 20]
+  stage1_trajectory_distill_minutes: [20, 108]
+  stage2_on_policy_verified_minutes: [108, 166]
+  stage3_qat_int4_polish_minutes: [166, 185]
+  stage4_eval_merge_export_minutes: [185, 198]
+  stage5_sync_verify_release_minutes: [198, 208]
+
+curriculum:
+  stage1_seq_buckets: [2048, 8192, 32768]
+  yarn_long_context_calibration_fraction: 0.05
+  yarn_calibration_seq_lengths: [65536, 131072]
+  checkpoint_interval_minutes: 20
+
+qat_stage3:
+  group_size: 128
+  bits: 4
+  symmetric: true
+  lr: 2.0e-5
+  fraction_of_total_steps: 0.12

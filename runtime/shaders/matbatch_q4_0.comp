@@ -1,0 +1,62 @@
+#version 450
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer WeightWords {
+    uint w_words[];
+};
+layout(std430, set = 0, binding = 1) readonly buffer InputBuf {
+    float x[];
+};
+layout(std430, set = 0, binding = 2) writeonly buffer OutputBuf {
+    float y[];
+};
+layout(std430, set = 0, binding = 3) readonly buffer MetaBuf {
+    uint rows;
+    uint cols;
+    uint batch;
+};
+
+uint load_u8(uint byte_idx) {
+    uint word = w_words[byte_idx >> 2u];
+    return (word >> ((byte_idx & 3u) * 8u)) & 0xFFu;
+}
+
+float load_fp16(uint byte_idx) {
+    uint u16 = load_u8(byte_idx) | (load_u8(byte_idx + 1u) << 8u);
+    return unpackHalf2x16(u16).x;
+}
+
+void main() {
+    uint r = gl_GlobalInvocationID.x;
+    if (r >= rows) {
+        return;
+    }
+    uint blocks_per_row = cols >> 5u; // cols / 32
+    uint row_blk_base = r * blocks_per_row;
+
+    for (uint b0 = 0u; b0 < batch; b0 += 4u) {
+        uint rem = min(4u, batch - b0);
+        vec4 acc = vec4(0.0);
+        for (uint bi = 0u; bi < blocks_per_row; ++bi) {
+            uint byte_off = (row_blk_base + bi) * 18u;
+            float d = load_fp16(byte_off);
+            uint col_base = bi * 32u;
+            for (uint j = 0u; j < 16u; ++j) {
+                uint qbyte = load_u8(byte_off + 2u + j);
+                float w_lo = (float(qbyte & 0x0Fu) - 8.0) * d;
+                float w_hi = (float((qbyte >> 4u) & 0x0Fu) - 8.0) * d;
+                uint c0 = col_base + j;
+                uint c1 = col_base + j + 16u;
+
+                acc.x += w_lo * x[(b0 + 0u) * cols + c0] + w_hi * x[(b0 + 0u) * cols + c1];
+                if (rem > 1u) acc.y += w_lo * x[(b0 + 1u) * cols + c0] + w_hi * x[(b0 + 1u) * cols + c1];
+                if (rem > 2u) acc.z += w_lo * x[(b0 + 2u) * cols + c0] + w_hi * x[(b0 + 2u) * cols + c1];
+                if (rem > 3u) acc.w += w_lo * x[(b0 + 3u) * cols + c0] + w_hi * x[(b0 + 3u) * cols + c1];
+            }
+        }
+        y[(b0 + 0u) * rows + r] = acc.x;
+        if (rem > 1u) y[(b0 + 1u) * rows + r] = acc.y;
+        if (rem > 2u) y[(b0 + 2u) * rows + r] = acc.z;
+        if (rem > 3u) y[(b0 + 3u) * rows + r] = acc.w;
+    }
+}

@@ -1,0 +1,174 @@
+# Oath 1.o — Curated 40 / 40 / 20 Off-Node Data Architecture & Verification Contract
+global_policy:
+  off_node_compute_cost_usd: 0.0
+  forbid_local_large_teacher_weights: true
+  national_compute_tier2_public_compliant: true
+  split_seed: 20261126
+  split_ratios:
+    train: 0.94
+    dev: 0.03
+    test: 0.03
+  deduplication:
+    minhash_num_perm: 128
+    minhash_bands: 16
+    minhash_jaccard_threshold: 0.80
+    ast_structural_hash: true
+    group_by_ancestry_keys: ["source_repo", "problem_family_id", "template_id"]
+  mode_triplet_balance:
+    none: 0.25
+    low: 0.40
+    high: 0.35
+
+domain_buckets:
+  full_stack_and_systems_code:
+    target_global_share: 0.40
+    sources:
+      webui:
+        hf_dataset: "ronantakizawa/webui"
+        bucket_share: 0.10
+        max_parquet_gb: 1.2
+        drop_columns: ["image", "screenshot_png", "raw_pixels"]
+        reject_frameworks: ["angularjs", "angular-1", "bootstrap-3", "bootstrap-4", "jquery-ui"]
+        require_modern_signals: ["react", "nextjs", "tailwind", "radix", "shadcn", "three", "css-grid", "flexbox"]
+        lock_test_split_for_eval_only: true
+      the_stack_v2:
+        hf_dataset: "bigcode/the-stack-v2-train-smol-ids"
+        s3_bucket: "softwareheritage"
+        unsigned_s3: true
+        bucket_share: 0.25
+        max_parquet_gb: 3.8
+        license_allowlist:
+          - "MIT"
+          - "Apache-2.0"
+          - "BSD-2-Clause"
+          - "BSD-3-Clause"
+          - "ISC"
+          - "0BSD"
+        languages:
+          - "TypeScript"
+          - "TSX"
+          - "Python"
+          - "Rust"
+          - "C++"
+          - "CMake"
+          - "SQL"
+          - "GLSL"
+          - "WGSL"
+          - "TeX"
+        pack_token_window: [4096, 65536]
+      open_code_reasoning_2:
+        hf_dataset: "nvidia/OpenCodeReasoning-2"
+        bucket_share: 0.20
+        languages: ["python", "cpp"]
+        require_pass_verification: true
+      kodcode_v1_sft_r1:
+        hf_dataset: "KodCode/KodCode-V1-SFT-R1"
+        bucket_share: 0.14
+        language: "python"
+        require_r1_correctness: true
+        include_pytest_payload: true
+      software_architecture_seed_prompts:
+        hf_dataset: "epinnock/software-architecture-instructions"
+        bucket_share: 0.01
+        max_prompts: 80
+        prompt_only_never_train_raw_answers: true
+      custom_zero_mock_fullstack:
+        generator: "oath.data.build_custom_verified"
+        bucket_share: 0.30
+        require_sqlite_restart_survival: true
+        require_playwright_a11y_pass: true
+
+  deep_math_and_physics:
+    target_global_share: 0.40
+    sources:
+      nemotron_math_v2:
+        hf_dataset: "nvidia/Nemotron-Math-v2"
+        bucket_share: 0.25
+        require_sympy_or_proof_check: true
+      nemotron_math_proofs_v2:
+        hf_dataset: "nvidia/Nemotron-Math-Proofs-v2"
+        bucket_share: 0.10
+      open_math_reasoning:
+        hf_dataset: "nvidia/OpenMathReasoning"
+        bucket_share: 0.20
+        topics:
+          - "multivariable_calculus"
+          - "linear_algebra"
+          - "differential_equations"
+          - "real_and_complex_analysis"
+          - "probability_and_stochastic_processes"
+          - "variational_calculus"
+        require_sympy_or_proof_check: true
+      nemotron_sft_science_v2:
+        hf_dataset: "nvidia/Nemotron-SFT-Science-v2"
+        bucket_share: 0.15
+        require_pint_dimensional_check: true
+      openthoughts_3_1_2m:
+        hf_dataset: "open-thoughts/OpenThoughts3-1.2M"
+        bucket_share: 0.10
+        domains: ["math", "code", "science"]
+      open_science_reasoning_2:
+        hf_dataset: "nvidia/OpenScienceReasoning-2"
+        bucket_share: 0.10
+        keep_domains_only:
+          - "classical_mechanics"
+          - "electromagnetism"
+          - "quantum_mechanics"
+          - "statistical_mechanics"
+          - "thermodynamics"
+          - "relativity"
+          - "fluid_and_continuum_mechanics"
+          - "numerical_pdes"
+          - "applied_mathematics"
+        reject_domains:
+          - "law"
+          - "humanities"
+          - "sociology"
+          - "business"
+          - "history"
+          - "literature"
+        require_pint_dimensional_check: true
+      custom_counterfactual_physics_and_calibration:
+        generator: "oath.data.build_custom_verified"
+        bucket_share: 0.10
+        include_underspecified_boundary_refusal_probes: true
+
+  combined_scientific_and_3d_apps:
+    target_global_share: 0.20
+    sources:
+      three_d_code_factory:
+        hf_dataset: "3DCodeFactory/3DCodeFactory"
+        streaming_zst_only: true
+        forbid_full_303gb_node_download: true
+        target_trajectories: 1800
+        bucket_share: 0.50
+        max_parquet_gb: 8.5
+        task_views:
+          - "spec_to_clean_verified_3d_code"
+          - "broken_scene_error_to_minimal_repair_diff"
+      custom_interactive_scientific_apps:
+        generator: "oath.data.build_custom_verified"
+        bucket_share: 0.50
+        simulation_families:
+          - "symplectic_verlet_double_pendulum"
+          - "barnes_hut_and_rk4_nbody_gravitation"
+          - "crank_nicolson_1d_2d_heat_and_wave_pde"
+          - "analytic_dielectric_raytracer"
+          - "nodal_modified_analysis_rc_rlc_circuit_solver"
+
+anti_mock_forbidden_patterns:
+  - "// TODO"
+  - "# TODO"
+  - "// FIXME"
+  - "# FIXME"
+  - "// implement later"
+  - "# implement later"
+  - "// ... rest of code"
+  - "# ... rest of code"
+  - "NotImplementedError"
+  - "unimplemented!()"
+  - "todo!()"
+  - "mockData"
+  - "fakeDb"
+  - "dummyResponse"
+  - "placeholderData"
