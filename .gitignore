@@ -16,7 +16,7 @@ venv/
 runtime/build/
 runtime/build-win-x64/
 runtime/bin/
-oath-1o-upload.tar.gz
+*.tar.gz
 *.o
 *.obj
 *.exe
